@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>FREECHAT | Global</title>
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-storage-compat.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        :root {
+            --tg-bg: #0e1621;
+            --tg-sidebar: #17212b;
+            --tg-accent: #2481cc;
+            --tg-sent: #2b5278;
+            --tg-received: #182533;
+            --white: #ffffff;
+            --text-dim: #708499;
+            --online-green: #00e676;
+        }
+
+        body, html { margin: 0; padding: 0; height: 100vh; background: var(--tg-bg); color: var(--white); font-family: -apple-system, system-ui, sans-serif; overflow: hidden; }
+
+        header { background: var(--tg-sidebar); padding: 15px 20px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(0,0,0,0.2); }
+        .logo { font-weight: bold; color: var(--tg-accent); font-size: 1.2rem; letter-spacing: 1px; }
+
+        /* Navigation */
+        footer { background: var(--tg-sidebar); position: fixed; bottom: 0; width: 100%; height: 65px; display: flex; border-top: 1px solid rgba(255,255,255,0.05); z-index: 1000; }
+        .nav-item { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--text-dim); cursor: pointer; transition: 0.2s; font-size: 0.7rem; }
+        .nav-item.active { color: var(--tg-accent); }
+        .nav-item i { font-size: 1.4rem; margin-bottom: 4px; }
+
+        /* Screens */
+        .screen { display: none; height: calc(100vh - 125px); overflow-y: auto; padding: 15px; }
+        .screen.active { display: block; animation: fadeIn 0.2s; }
+
+        /* Online Grid Section */
+        .online-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px; }
+        .member-card { background: var(--tg-sidebar); padding: 15px 10px; border-radius: 15px; text-align: center; position: relative; border: 1px solid rgba(255,255,255,0.05); }
+        .member-pfp { width: 65px; height: 65px; border-radius: 50%; object-fit: cover; border: 2px solid var(--online-green); margin-bottom: 8px; }
+        .member-name { font-size: 0.85rem; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .status-dot { position: absolute; top: 15px; right: 25%; width: 12px; height: 12px; background: var(--online-green); border: 2px solid var(--tg-sidebar); border-radius: 50%; }
+
+        /* Chat List Styles */
+        .chat-row { display: flex; align-items: center; padding: 12px 0; border-bottom: 1px solid rgba(112,132,153,0.1); cursor: pointer; }
+        .pfp-small { width: 50px; height: 50px; border-radius: 50%; margin-right: 15px; object-fit: cover; }
+        .chat-meta { flex: 1; }
+        .chat-meta h4 { margin: 0; font-size: 1rem; }
+        .chat-meta p { margin: 4px 0 0; color: var(--text-dim); font-size: 0.8rem; }
+
+        /* Chat View Window */
+        #chat-view { position: fixed; inset: 0; background: var(--tg-bg); z-index: 2000; display: none; flex-direction: column; }
+        .chat-header { background: var(--tg-sidebar); padding: 10px 15px; display: flex; align-items: center; gap: 15px; }
+        .msg-box { flex: 1; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 10px; }
+        .bubble { padding: 10px 14px; border-radius: 15px; max-width: 80%; font-size: 0.95rem; line-height: 1.4; }
+        .sent { background: var(--tg-sent); align-self: flex-end; border-bottom-right-radius: 2px; }
+        .received { background: var(--tg-received); align-self: flex-start; border-bottom-left-radius: 2px; }
+        .msg-img { max-width: 100%; border-radius: 10px; margin-top: 5px; }
+
+        /* Input Bar */
+        .input-area { padding: 10px; background: var(--tg-sidebar); display: flex; align-items: center; gap: 10px; }
+        .input-area input[type="text"] { flex: 1; background: var(--tg-bg); border: none; color: white; padding: 12px 18px; border-radius: 25px; outline: none; }
+
+        /* Profile Section */
+        .profile-container { text-align: center; padding: 40px 20px; }
+        .large-pfp { width: 130px; height: 130px; border-radius: 50%; border: 4px solid var(--tg-accent); cursor: pointer; object-fit: cover; margin-bottom: 20px; }
+
+        /* Auth Screen */
+        #auth-screen { position: fixed; inset: 0; background: var(--tg-bg); z-index: 5000; display: flex; align-items: center; justify-content: center; }
+        .auth-card { width: 85%; max-width: 350px; text-align: center; }
+        .auth-card input { width: 100%; padding: 15px; margin-bottom: 15px; background: var(--tg-sidebar); border: 1px solid #2f3942; border-radius: 10px; color: white; outline: none; }
+        .btn-join { width: 100%; padding: 15px; background: var(--tg-accent); border: none; border-radius: 10px; color: white; font-weight: bold; cursor: pointer; }
+
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        input[type="file"] { display: none; }
+    </style>
+</head>
+<body>
+
+    <div id="auth-screen">
+        <div class="auth-card">
+            <h1 style="color: var(--tg-accent); font-size: 2.5rem; margin-bottom: 5px;">FREECHAT</h1>
+            <p style="color: var(--text-dim); margin-bottom: 30px;">Anonymously Connect Globally</p>
+            <input type="text" id="username" placeholder="Pick a nickname">
+            <button class="btn-join" onclick="initApp()">Enter FreeChat</button>
+        </div>
+    </div>
+
+    <div id="app-container">
+        <header>
+            <div class="logo">FREECHAT</div>
+            <i class="fas fa-ellipsis-v icon-btn" style="color: var(--text-dim)"></i>
+        </header>
+
+        <main>
+            <section id="online-screen" class="screen active">
+                <div class="online-grid" id="grid-members">
+                    </div>
+            </section>
+
+            <section id="chats-screen" class="screen">
+                <div id="chat-list-container">
+                    </div>
+            </section>
+
+            <section id="profile-screen" class="screen">
+                <div class="profile-container">
+                    <img id="my-pfp" class="large-pfp" src="https://ui-avatars.com/api/?name=User" onclick="document.getElementById('pfp-input').click()">
+                    <h2 id="my-name" style="margin: 10px 0;">Anonymous</h2>
+                    <p style="color: var(--text-dim)">Tap the avatar to upload a photo from your device</p>
+                    <input type="file" id="pfp-input" accept="image/*" onchange="uploadPfp(this.files[0])">
+                </div>
+            </section>
+        </main>
+
+        <footer>
+            <div class="nav-item active" onclick="nav('online-screen', this)"><i class="fas fa-users"></i>Online</div>
+            <div class="nav-item" onclick="nav('chats-screen', this)"><i class="fas fa-comment-dots"></i>Chats</div>
+            <div class="nav-item" onclick="nav('profile-screen', this)"><i class="fas fa-user-circle"></i>Profile</div>
+            <div class="nav-item" onclick="location.reload()"><i class="fas fa-power-off"></i>Logout</div>
+        </footer>
+    </div>
+
+    <div id="chat-view">
+        <div class="chat-header">
+            <i class="fas fa-arrow-left" onclick="closeChat()"></i>
+            <img id="chat-pfp" class="pfp-small" style="width: 35px; height: 35px; margin: 0;">
+            <div id="chat-name" style="font-weight: bold;">User</div>
+        </div>
+        <div class="msg-box" id="msg-box"></div>
+        <div class="input-area">
+            <input type="file" id="file-input" accept="image/*" onchange="uploadChatImg(this.files[0])">
+            <i class="fas fa-camera icon-btn" onclick="document.getElementById('file-input').click()" style="color: var(--text-dim); font-size: 1.4rem; cursor: pointer;"></i>
+            <input type="text" id="chat-msg" placeholder="Message...">
+            <i class="fas fa-paper-plane" style="color: var(--tg-accent); font-size: 1.4rem; cursor: pointer;" onclick="sendText()"></i>
+        </div>
+    </div>
+
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyDk0k5XyxocYwxOQFAGr8IJnBUtqw-uO08",
+            authDomain: "freechat-69134.firebaseapp.com",
+            projectId: "freechat-69134",
+            storageBucket: "freechat-69134.appspot.com",
+            messagingSenderId: "213432194880",
+            appId: "1:213432194880:web:43bdcba2bfbcb72368cca5"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.firestore();
+        const auth = firebase.auth();
+        const storage = firebase.storage();
+
+        let me = null;
+        let activeChatId = null;
+
+        async function initApp() {
+            const nick = document.getElementById('username').value;
+            if(!nick) return alert("Nickname required");
+            await auth.signInAnonymously();
+            me = { id: auth.currentUser.uid, name: nick, pfp: '', status: 'online' };
+            await db.collection("users").doc(me.id).set(me);
+            document.getElementById('auth-screen').style.display = 'none';
+            document.getElementById('my-name').innerText = nick;
+            syncData();
+        }
+
+        function syncData() {
+            db.collection("users").onSnapshot(snap => {
+                const grid = document.getElementById('grid-members');
+                const list = document.getElementById('chat-list-container');
+                grid.innerHTML = '';
+                list.innerHTML = '';
+
+                snap.forEach(doc => {
+                    const u = doc.data();
+                    if(u.id === me.id) {
+                        if(u.pfp) document.getElementById('my-pfp').src = u.pfp;
+                        return;
+                    }
+
+                    // Populate Online Screen (Grid)
+                    grid.innerHTML += `
+                        <div class="member-card" onclick="openChat('${u.id}', '${u.name}', '${u.pfp || ''}')">
+                            <div class="status-dot"></div>
+                            <img class="member-pfp" src="${u.pfp || 'https://ui-avatars.com/api/?name='+u.name}">
+                            <div class="member-name">${u.name}</div>
+                        </div>`;
+
+                    // Populate Chats Screen (List)
+                    list.innerHTML += `
+                        <div class="chat-row" onclick="openChat('${u.id}', '${u.name}', '${u.pfp || ''}')">
+                            <img class="pfp-small" src="${u.pfp || 'https://ui-avatars.com/api/?name='+u.name}">
+                            <div class="chat-meta">
+                                <h4>${u.name}</h4>
+                                <p>Online now • Active globally</p>
+                            </div>
+                        </div>`;
+                });
+            });
+        }
+
+        function openChat(id, name, pfp) {
+            activeChatId = [me.id, id].sort().join('_');
+            document.getElementById('chat-name').innerText = name;
+            document.getElementById('chat-pfp').src = pfp || `https://ui-avatars.com/api/?name=${name}`;
+            document.getElementById('chat-view').style.display = 'flex';
+            loadMsgs();
+        }
+
+        async function sendText() {
+            const inp = document.getElementById('chat-msg');
+            if(!inp.value.trim()) return;
+            await db.collection("chats").doc(activeChatId).collection("m").add({
+                sid: me.id, text: inp.value, type: 'text', ts: Date.now()
+            });
+            inp.value = '';
+        }
+
+        async function uploadChatImg(file) {
+            if(!file) return;
+            const ref = storage.ref(`chat_media/${Date.now()}_${file.name}`);
+            await ref.put(file);
+            const url = await ref.getDownloadURL();
+            await db.collection("chats").doc(activeChatId).collection("m").add({
+                sid: me.id, url: url, type: 'image', ts: Date.now()
+            });
+        }
+
+        async function uploadPfp(file) {
+            if(!file) return;
+            const ref = storage.ref(`pfps/${me.id}`);
+            await ref.put(file);
+            const url = await ref.getDownloadURL();
+            await db.collection("users").doc(me.id).update({ pfp: url });
+            document.getElementById('my-pfp').src = url;
+        }
+
+        function loadMsgs() {
+            db.collection("chats").doc(activeChatId).collection("m").orderBy("ts", "asc").onSnapshot(snap => {
+                const box = document.getElementById('msg-box');
+                box.innerHTML = '';
+                snap.forEach(doc => {
+                    const m = doc.data();
+                    const isMe = m.sid === me.id;
+                    const content = m.type === 'text' ? m.text : `<img src="${m.url}" class="msg-img">`;
+                    box.innerHTML += `<div class="bubble ${isMe ? 'sent' : 'received'}">${content}</div>`;
+                });
+                box.scrollTop = box.scrollHeight;
+            });
+        }
+
+        function nav(id, el) {
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('active'));
+            document.getElementById(id).classList.add('active');
+            el.classList.add('active');
+        }
+
+        function closeChat() { document.getElementById('chat-view').style.display = 'none'; }
+    </script>
+</body>
+</html>
